@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demon Hunter: Dragon Slayer Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --demon-red: #991b1b;
+            --hunter-gold: #fbbf24;
+            --magic-purple: #581c87;
+        }
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle, #1a1a2e 0%, #0f0f1a 100%);
+            color: #e2e8f0;
+            overflow: hidden;
+            margin: 0;
+        }
+        h1, h2, .epic-font {
+            font-family: 'Cinzel', serif;
+            text-shadow: 0 0 10px rgba(248, 113, 113, 0.5);
+        }
+        .hunter-card {
+            background: rgba(30, 30, 50, 0.95);
+            border: 2px solid var(--demon-red);
+            box-shadow: 0 0 30px rgba(153, 27, 27, 0.3);
+            position: relative;
+            z-index: 10;
+        }
+        .hp-bar-bg {
+            background: #450a0a;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #7f1d1d;
+        }
+        .hp-bar-fill {
+            background: linear-gradient(90deg, #dc2626, #f87171);
+            height: 100%;
+            width: 100%;
+            transition: width 0.3s ease;
+        }
+        .btn-hunt {
+            background: linear-gradient(135deg, #2d1a4a, #1a1a2e);
+            border: 1px solid #4b5563;
+            transition: all 0.2s;
+        }
+        .btn-hunt:not(:disabled):hover {
+            border-color: var(--hunter-gold);
+            transform: scale(1.02);
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.2);
+        }
+        .btn-hunt:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(1);
+        }
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .flash-green { animation: flashGreen 0.5s ease; }
+        @keyframes flashGreen {
+            0% { box-shadow: 0 0 0px green; }
+            50% { box-shadow: 0 0 30px green; border-color: green; }
+            100% { box-shadow: 0 0 0px green; }
+        }
+        #victory-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Canvas voor Draak en Deeltjes -->
+    <canvas id="victory-canvas"></canvas>
+
+    <div id="app" class="w-full max-w-lg hunter-card rounded-3xl p-6 md:p-8 text-center border-t-8 border-t-red-800">
+        
+        <!-- TOP HUD -->
+        <div id="hud" class="mb-4 flex justify-between items-center bg-black/40 p-3 rounded-xl border border-white/10">
+            <div class="text-left">
+                <p class="text-[10px] uppercase text-gray-400 font-bold tracking-widest">Rang</p>
+                <p id="hud-level" class="text-hunter-gold font-bold text-sm">Lvl 1 - Beginner</p>
+            </div>
+            <div class="text-right">
+                <p class="text-[10px] uppercase text-gray-400 font-bold tracking-widest">Totaal XP</p>
+                <p id="hud-xp" class="text-blue-400 font-bold text-sm">0</p>
+            </div>
+        </div>
+
+        <!-- START SCHERM -->
+        <div id="setup-screen">
+            <h1 class="text-3xl text-red-600 mb-1 uppercase tracking-widest">Dragon Slayer</h1>
+            <p class="text-gray-400 mb-6 italic text-sm">Versla de draak met je rekenkracht!</p>
+            
+            <div class="grid grid-cols-1 gap-3 mb-6 overflow-y-auto max-h-[60vh] pr-2">
+                <!-- Categorieën -->
+                <div class="bg-black/20 p-3 rounded-2xl border border-white/5 text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-500 uppercase">➕ Optellen</span>
+                        <span id="plus-unlocked" class="text-[10px] text-hunter-gold">MAX LEVEL: 1</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="startTest('plus', 1)" class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold">Lvl 1</button>
+                        <button id="btn-plus-2" onclick="startTest('plus', 2)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 2</button>
+                        <button id="btn-plus-3" onclick="startTest('plus', 3)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 3</button>
+                    </div>
+                </div>
+
+                <div class="bg-black/20 p-3 rounded-2xl border border-white/5 text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-500 uppercase">➖ Aftrekken</span>
+                        <span id="min-unlocked" class="text-[10px] text-hunter-gold">MAX LEVEL: 1</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="startTest('min', 1)" class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold">Lvl 1</button>
+                        <button id="btn-min-2" onclick="startTest('min', 2)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 2</button>
+                        <button id="btn-min-3" onclick="startTest('min', 3)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 3</button>
+                    </div>
+                </div>
+
+                <div class="bg-black/20 p-3 rounded-2xl border border-white/5 text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-500 uppercase">✖️ Tafels</span>
+                        <span id="tafels-unlocked" class="text-[10px] text-hunter-gold">MAX LEVEL: 1</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="startTest('tafels', 1)" class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold">Lvl 1</button>
+                        <button id="btn-tafels-2" onclick="startTest('tafels', 2)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 2</button>
+                        <button id="btn-tafels-3" onclick="startTest('tafels', 3)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 3</button>
+                    </div>
+                </div>
+
+                <div class="bg-black/20 p-3 rounded-2xl border border-white/5 text-left">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-500 uppercase">➗ Delen</span>
+                        <span id="delen-unlocked" class="text-[10px] text-hunter-gold">MAX LEVEL: 1</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="startTest('delen', 1)" class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold">Lvl 1</button>
+                        <button id="btn-delen-2" onclick="startTest('delen', 2)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 2</button>
+                        <button id="btn-delen-3" onclick="startTest('delen', 3)" disabled class="btn-hunt flex-1 py-2 rounded-lg text-sm font-bold text-gray-600">Lvl 3</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- QUIZ SCHERM -->
+        <div id="quiz-screen" class="hidden">
+            <div class="mb-4">
+                <div class="flex justify-between text-[10px] font-bold uppercase mb-1">
+                    <span id="progress-text">Som 1/20</span>
+                    <span id="tier-indicator" class="text-hunter-gold tracking-widest">DUNGEON 1</span>
+                    <span id="time-text" class="text-red-400 font-bold">Tijd: 100s</span>
+                </div>
+                <div class="hp-bar-bg">
+                    <div id="time-bar" class="hp-bar-fill"></div>
+                </div>
+            </div>
+
+            <div id="question-container" class="my-10">
+                <div class="text-5xl md:text-6xl font-bold epic-font text-white mb-8 flex justify-center items-center gap-6">
+                    <span id="num1" class="drop-shadow-lg">?</span>
+                    <span id="operator" class="text-red-600">?</span>
+                    <span id="num2" class="drop-shadow-lg">?</span>
+                </div>
+                <input type="number" id="answer-input" 
+                    class="w-full text-4xl text-center bg-black/50 border-2 border-red-900 rounded-2xl p-4 text-hunter-gold focus:border-hunter-gold focus:outline-none transition-all"
+                    placeholder="???" autocomplete="off">
+            </div>
+
+            <div id="feedback-area" class="h-8 text-lg font-bold italic mb-6"></div>
+
+            <button onclick="resetApp()" class="text-xs uppercase font-bold text-gray-500 hover:text-red-500 transition-colors tracking-widest flex items-center justify-center gap-2 mx-auto">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"></path></svg>
+                Terugtrekken
+            </button>
+        </div>
+
+        <!-- RESULTATEN SCHERM -->
+        <div id="result-screen" class="hidden">
+            <div id="result-icon" class="text-6xl mb-4">🏆</div>
+            <h2 id="result-title" class="text-3xl text-hunter-gold mb-6 uppercase">Overwinning!</h2>
+            
+            <div class="bg-black/40 border border-white/10 rounded-2xl p-5 mb-6 text-sm text-left">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-gray-400 font-bold uppercase text-[10px]">Verslagen:</span>
+                    <span id="final-score" class="text-xl text-green-500 font-bold">0/20</span>
+                </div>
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-gray-400 font-bold uppercase text-[10px]">Tijd Over:</span>
+                    <span id="final-time" class="text-xl text-red-400 font-bold">0s</span>
+                </div>
+                <div class="border-t border-white/10 pt-3 mt-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-400 font-bold uppercase text-[10px]">Verdiende XP:</span>
+                        <span id="added-xp" class="text-xl text-blue-400 font-bold">+0</span>
+                    </div>
+                </div>
+            </div>
+
+            <p id="unlock-msg" class="text-green-400 mb-6 font-bold text-sm animate-pulse hidden uppercase tracking-widest text-center">Nieuwe Dungeon Ontgrendeld! 🗝️</p>
+            
+            <button onclick="resetApp()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-4 rounded-2xl text-lg border border-white/20 transition-all">
+                Naar de Kaart
+            </button>
+        </div>
+
+    </div>
+
+    <!-- LEVEL UP MODAL -->
+    <div id="level-up-modal" class="fixed inset-0 bg-black/95 flex items-center justify-center z-[110] hidden p-6">
+        <div class="text-center p-8 bg-gradient-to-b from-red-900 to-black rounded-3xl border-4 border-hunter-gold max-w-sm">
+            <h3 class="text-4xl epic-font text-hunter-gold mb-4 tracking-tighter">NIEUWE RANG!</h3>
+            <div class="text-6xl mb-4">🎖️</div>
+            <p id="new-level-name" class="text-xl text-white italic mb-8"></p>
+            <button onclick="closeLevelUp()" class="w-full bg-hunter-gold text-black font-bold py-3 rounded-xl uppercase tracking-widest">Doorgaan</button>
+        </div>
+    </div>
+
+    <script>
+        // Data management
+        let totalXP = localStorage.getItem('hunterXP') ? parseInt(localStorage.getItem('hunterXP')) : 0;
+        let unlockedLevels = JSON.parse(localStorage.getItem('hunterLevels')) || {
+            plus: 1, min: 1, tafels: 1, delen: 1
+        };
+
+        // Game State
+        let currentType = '';
+        let currentTier = 1;
+        let currentQuestion = 1;
+        let score = 0;
+        let totalQuestions = 20;
+        let num1, num2, correctAnswer;
+        
+        let timeLeft = 100;
+        let maxTime = 100;
+        let timerInterval = null;
+
+        const ranks = [
+            { min: 0, name: "Beginner Jager" },
+            { min: 300, name: "Scherpschutter" },
+            { min: 800, name: "Demonen Beul" },
+            { min: 1500, name: "Schaduw Krijger" },
+            { min: 3000, name: "Legendarische Slachter" },
+            { min: 6000, name: "Draken Doder" }
+        ];
+
+        // Canvas Animatie Logic
+        const canvas = document.getElementById('victory-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationFrame;
+        let dragon = null;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 6 + 2;
+                this.speedX = Math.random() * 10 - 5;
+                this.speedY = Math.random() * 10 - 5;
+                this.color = color || `hsl(${Math.random() * 40 + 10}, 100%, 50%)`; // Goud/Rood tinten
+                this.gravity = 0.15;
+                this.life = 100;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.speedY += this.gravity;
+                this.life -= 2;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.life / 100;
+                ctx.beginPath();
+                ctx.rect(this.x, this.y, this.size, this.size); // Pixel deeltjes
+                ctx.fill();
+            }
+        }
+
+        // De Pixel Draak Klasse
+        class PixelDragon {
+            constructor() {
+                this.width = 160;
+                this.height = 120;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = -200; // Start van bovenaf
+                this.targetY = canvas.height / 2 - 200;
+                this.pixelSize = 8;
+                this.dying = false;
+                this.dead = false;
+                this.flash = false;
+                this.timer = 0;
+                this.shake = 0;
+                
+                // Simpele pixel map voor een draak
+                this.map = [
+                    "    RRR     ",
+                    "   RRRRR    ",
+                    " RRRRRRRRR  ",
+                    "RRRRRRRRRRR ",
+                    "RWRRRRRRRR  ",
+                    "RRRRRRRRRRR ",
+                    " RRRRRRRRR  ",
+                    "  RRRRRRR   ",
+                    "   RR RR    "
+                ];
+            }
+
+            update() {
+                if (this.dead) return;
+                this.timer++;
+
+                // Zweven
+                if (this.y < this.targetY) {
+                    this.y += 5;
+                } else {
+                    this.y = this.targetY + Math.sin(this.timer * 0.1) * 10;
+                }
+
+                if (this.dying) {
+                    this.shake = Math.sin(this.timer * 0.8) * 10;
+                    this.flash = Math.floor(this.timer / 4) % 2 === 0;
+                    
+                    if (this.timer > 100) {
+                        this.dead = true;
+                        this.explode();
+                    }
+                }
+            }
+
+            draw() {
+                if (this.dead) return;
+                ctx.save();
+                ctx.translate(this.shake, 0);
+                
+                let colors = { 'R': '#991b1b', 'W': '#ffffff', ' ': 'transparent' };
+                if (this.flash) colors['R'] = '#ffffff';
+
+                this.map.forEach((row, rowIndex) => {
+                    for (let colIndex = 0; colIndex < row.length; colIndex++) {
+                        let char = row[colIndex];
+                        if (char !== ' ') {
+                            ctx.fillStyle = colors[char];
+                            ctx.fillRect(
+                                this.x + colIndex * this.pixelSize,
+                                this.y + rowIndex * this.pixelSize,
+                                this.pixelSize,
+                                this.pixelSize
+                            );
+                        }
+                    }
+                });
+                ctx.restore();
+            }
+
+            explode() {
+                for (let i = 0; i < 200; i++) {
+                    particles.push(new Particle(this.x + this.width/2, this.y + this.height/2, this.flash ? '#ffffff' : '#991b1b'));
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (dragon) {
+                dragon.update();
+                dragon.draw();
+            }
+
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            
+            animationFrame = requestAnimationFrame(animate);
+        }
+        animate(); // Start de loop direct
+
+        function updateHUD() {
+            const rank = ranks.slice().reverse().find(r => totalXP >= r.min) || ranks[0];
+            document.getElementById('hud-level').innerText = `${rank.name}`;
+            document.getElementById('hud-xp').innerText = totalXP;
+
+            ['plus', 'min', 'tafels', 'delen'].forEach(type => {
+                const max = unlockedLevels[type];
+                document.getElementById(`${type}-unlocked`).innerText = `MAX LEVEL: ${max}`;
+                for (let i = 2; i <= 3; i++) {
+                    const btn = document.getElementById(`btn-${type}-${i}`);
+                    if (btn) btn.disabled = (max < i);
+                }
+            });
+        }
+
+        function startTest(type, tier) {
+            currentType = type;
+            currentTier = tier;
+            currentQuestion = 1;
+            score = 0;
+            dragon = null;
+            particles = [];
+            
+            if (tier === 1) maxTime = 100;
+            else if (tier === 2) maxTime = 80;
+            else if (tier === 3) maxTime = 60;
+            
+            timeLeft = maxTime;
+            
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('tier-indicator').innerText = `DUNGEON ${tier}`;
+            
+            generateQuestion();
+            startTimer();
+            setTimeout(() => document.getElementById('answer-input').focus(), 100);
+        }
+
+        function startTimer() {
+            if(timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                const percent = (timeLeft / maxTime) * 100;
+                document.getElementById('time-bar').style.width = percent + '%';
+                document.getElementById('time-text').innerText = `Tijd: ${timeLeft}s`;
+
+                if (timeLeft <= 0) finishQuiz(true);
+            }, 1000);
+        }
+
+        function generateQuestion() {
+            document.getElementById('progress-text').innerText = `Som ${currentQuestion}/${totalQuestions}`;
+            const input = document.getElementById('answer-input');
+            input.value = '';
+            input.classList.remove('shake', 'flash-green');
+            document.getElementById('feedback-area').innerText = '';
+            
+            const opSpan = document.getElementById('operator');
+
+            if (currentType === 'plus') {
+                let range = currentTier === 1 ? 500 : (currentTier === 2 ? 1000 : 2000);
+                num1 = Math.floor(Math.random() * (range - 100)) + 50;
+                num2 = Math.floor(Math.random() * (range - num1)) + 50;
+                correctAnswer = num1 + num2;
+                opSpan.innerText = '+';
+            } else if (currentType === 'min') {
+                let range = currentTier === 1 ? 500 : (currentTier === 2 ? 1000 : 2000);
+                num1 = Math.floor(Math.random() * (range - 100)) + 100;
+                num2 = Math.floor(Math.random() * (num1 - 20)) + 10;
+                correctAnswer = num1 - num2;
+                opSpan.innerText = '-';
+            } else if (currentType === 'tafels') {
+                let range = currentTier === 1 ? 10 : (currentTier === 2 ? 12 : 15);
+                num1 = Math.floor(Math.random() * range) + 1;
+                num2 = Math.floor(Math.random() * range) + 1;
+                correctAnswer = num1 * num2;
+                opSpan.innerText = '×';
+            } else if (currentType === 'delen') {
+                let range = currentTier === 1 ? 10 : (currentTier === 2 ? 12 : 15);
+                let f1 = Math.floor(Math.random() * range) + 1;
+                let f2 = Math.floor(Math.random() * range) + 1;
+                num1 = f1 * f2;
+                num2 = f1;
+                correctAnswer = f2;
+                opSpan.innerText = '÷';
+            }
+
+            document.getElementById('num1').innerText = num1;
+            document.getElementById('num2').innerText = num2;
+        }
+
+        function checkAnswer() {
+            const input = document.getElementById('answer-input');
+            if (input.value === "") return;
+            
+            const userAnswer = parseInt(input.value);
+            const feedback = document.getElementById('feedback-area');
+
+            if (userAnswer === correctAnswer) {
+                score++;
+                input.classList.add('flash-green');
+                feedback.innerText = "VOLTREFFER! 💥";
+                feedback.className = "h-8 text-lg font-bold italic text-green-400";
+            } else {
+                input.classList.add('shake');
+                feedback.innerText = "WEERSTAAN! 🛡️ (Was: " + correctAnswer + ")";
+                feedback.className = "h-8 text-lg font-bold italic text-red-500";
+                timeLeft = Math.max(0, timeLeft - 2); 
+            }
+
+            setTimeout(() => {
+                if (currentQuestion < totalQuestions && timeLeft > 0) {
+                    currentQuestion++;
+                    generateQuestion();
+                    input.focus();
+                } else {
+                    finishQuiz(timeLeft <= 0);
+                }
+            }, 600);
+        }
+
+        function finishQuiz(timedOut) {
+            if(timerInterval) clearInterval(timerInterval);
+            
+            const oldRank = (ranks.slice().reverse().find(r => totalXP >= r.min) || ranks[0]).name;
+            
+            let multiplier = currentTier;
+            let gainedXP = (score * 10) * multiplier;
+            if (!timedOut) gainedXP += (Math.max(0, timeLeft) * multiplier);
+            
+            totalXP += gainedXP;
+            localStorage.setItem('hunterXP', totalXP);
+            
+            let unlockedNew = false;
+            if (score >= 18 && currentTier === unlockedLevels[currentType] && currentTier < 3) {
+                unlockedLevels[currentType]++;
+                localStorage.setItem('hunterLevels', JSON.stringify(unlockedLevels));
+                unlockedNew = true;
+            }
+
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('unlock-msg').classList.toggle('hidden', !unlockedNew);
+
+            document.getElementById('final-score').innerText = `${score} / ${totalQuestions}`;
+            document.getElementById('final-time').innerText = (timeLeft < 0 ? 0 : timeLeft) + 's';
+            document.getElementById('added-xp').innerText = `+${gainedXP}`;
+            
+            const newRank = (ranks.slice().reverse().find(r => totalXP >= r.min) || ranks[0]).name;
+            if (newRank !== oldRank) showLevelUp(newRank);
+
+            document.getElementById('result-title').innerText = timedOut ? "Onderschept!" : "Gevloerd!";
+            document.getElementById('result-icon').innerText = timedOut ? "💀" : "🔥";
+
+            // Spawn de draak bij een overwinning
+            if (!timedOut && score >= 15) {
+                dragon = new PixelDragon();
+                setTimeout(() => { if(dragon) dragon.dying = true; }, 1000);
+            }
+            
+            updateHUD();
+        }
+
+        function showLevelUp(name) {
+            document.getElementById('new-level-name').innerText = name;
+            document.getElementById('level-up-modal').classList.remove('hidden');
+            if(!dragon) dragon = new PixelDragon();
+            dragon.dying = true;
+        }
+
+        function closeLevelUp() {
+            document.getElementById('level-up-modal').classList.add('hidden');
+            updateHUD();
+        }
+
+        function resetApp() {
+            if(timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            dragon = null;
+            particles = [];
+            
+            document.getElementById('setup-screen').classList.remove('hidden');
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            updateHUD();
+        }
+
+        document.getElementById('answer-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') checkAnswer();
+        });
+        
+        updateHUD();
+    </script>
+</body>
+</html>
